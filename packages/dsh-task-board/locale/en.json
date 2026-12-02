@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Task board",
+    "description": "Kanban task board with planned/active/done columns, optional session links, task-file handoff digests injected into new sessions, and an organize-and-archive lifecycle.",
+    "detail": "docs/DETAIL.md"
+  }
+}

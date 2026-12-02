@@ -1,0 +1,12 @@
+- insert:
+    - id: task-board
+      name: 'dsh-task-board'
+      config:
+        digestDir: .dsh/tasks
+        materialize: true
+        injectionBudgetBytes: 16384
+        idleSuggestMinutes: 30
+        linkSuggest: once
+        autoActiveTransition: auto
+        maxOutputTokens: 2048
+        timeoutMs: 60000

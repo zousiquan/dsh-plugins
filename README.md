@@ -10,6 +10,7 @@ plugins by [@zousiquan](https://github.com/zousiquan). Each plugin lives in
 |---|---|
 | [`dsh-ocr-translate`](packages/dsh-ocr-translate) | Left-sidebar panel: extract text from images with Tesseract OCR and translate it via the built-in translator. |
 | [`dsh-personal-memory`](packages/dsh-personal-memory) | Minimal personal memory loop: schema-validated storage domain, memory_write/memory_search/memory_forget tools, and bounded automatic recall at session start. |
+| [`dsh-task-board`](packages/dsh-task-board) | Kanban task board: planned/active/done columns, optional session links, task-file handoff digests injected into new sessions, and organize-and-archive lifecycle. |
 
 ## Installing
 
