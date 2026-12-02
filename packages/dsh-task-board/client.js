@@ -256,6 +256,7 @@ window.__ModuleLoader__.load({
 .tb-sub{margin:2px 0 0;color:var(--dsw-alias-label-secondary);font-size:12.5px;}
 .tb-spacer{flex:1;}
 .tb-search{background:var(--dsw-alias-bg-base);border:1px solid var(--dsw-alias-border-l2);color:var(--dsw-alias-label-primary);border-radius:8px;padding:7px 10px;font-size:12.5px;width:220px;}
+.tb-search:focus{outline:none;border-color:var(--dsw-alias-link);}
 .tb-btn{appearance:none;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);border-radius:8px;padding:6px 12px;font-size:12.5px;cursor:pointer;}
 .tb-btn:hover{background:var(--dsw-alias-bg-overlay);}
 .tb-btn:disabled{opacity:.5;cursor:not-allowed;}
@@ -266,14 +267,14 @@ window.__ModuleLoader__.load({
 .tb-hint{color:var(--dsw-alias-label-secondary);font-size:11.5px;}
 .tb-board{display:flex;gap:14px;align-items:flex-start;}
 .tb-col{flex:1;min-width:0;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;min-height:220px;}
-.tb-col.tb-over{border-color:var(--dsw-alias-brand-primary);}
+.tb-col.tb-over{border-color:var(--dsw-alias-link);}
 .tb-colhead{display:flex;align-items:center;gap:7px;font-weight:650;font-size:12.5px;padding:2px 4px;}
 .tb-dot{width:8px;height:8px;border-radius:50%;}
 .tb-count{background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l1);border-radius:9px;font-size:10.5px;color:var(--dsw-alias-label-secondary);padding:0 7px;}
 .tb-card{background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l1);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;cursor:grab;}
-.tb-card:hover{border-color:var(--dsw-alias-border-l2);}
+.tb-card:hover{border-color:color-mix(in srgb, var(--dsw-alias-link) 35%, var(--dsw-alias-border-l2));}
 .tb-cardtitle{font-weight:600;font-size:13px;}
-.tb-repo{align-self:flex-start;font-size:10.5px;color:var(--dsw-alias-label-secondary);background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);border-radius:4px;padding:0 6px;}
+.tb-repo{align-self:flex-start;font-size:10.5px;color:var(--dsw-alias-label-secondary);background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);border-radius:5px;padding:1px 7px;white-space:nowrap;}
 .tb-cardrow{display:flex;gap:6px;align-items:center;flex-wrap:wrap;}
 .tb-empty{color:var(--dsw-alias-label-secondary);font-size:12.5px;padding:24px;text-align:center;}
 .tb-warn{color:var(--dsw-alias-state-warn-primary);background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l1);border-radius:8px;padding:10px;font-size:12.5px;}
@@ -283,6 +284,7 @@ window.__ModuleLoader__.load({
 .tb-field{display:flex;flex-direction:column;gap:4px;}
 .tb-label{font-size:11.5px;font-weight:600;color:var(--dsw-alias-label-secondary);}
 .tb-input,.tb-area{background:var(--dsw-alias-bg-base);border:1px solid var(--dsw-alias-border-l1);border-radius:8px;padding:8px 10px;color:var(--dsw-alias-label-primary);font-size:12.5px;font-family:inherit;width:100%;box-sizing:border-box;}
+.tb-input:focus,.tb-area:focus{outline:none;border-color:var(--dsw-alias-link);}
 .tb-area{min-height:88px;resize:vertical;line-height:1.6;}
 .tb-detail{display:flex;gap:14px;align-items:flex-start;}
 .tb-doc{flex:1.5;min-width:0;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);border-radius:12px;overflow:hidden;}
@@ -295,13 +297,22 @@ window.__ModuleLoader__.load({
 .tb-panelhead{padding:8px 12px;border-bottom:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-2);font-weight:650;font-size:12px;}
 .tb-row{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--dsw-alias-border-l1);font-size:12px;color:var(--dsw-alias-label-secondary);}
 .tb-row:last-child{border-bottom:none;}
-.tb-link{color:var(--dsw-alias-brand-primary);cursor:pointer;font-size:11.5px;background:none;border:none;padding:0;}
-.tb-kind{font-size:10px;border-radius:4px;padding:0 6px;background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-label-secondary);}
-.tb-cards{display:flex;flex-direction:column;gap:8px;padding:8px 0;}
-.tb-card-note{border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;}
-.tb-card-note.tb-accent{border-color:var(--dsw-alias-brand-primary);}
-.tb-card-note .tb-t{font-weight:600;font-size:12.5px;color:var(--dsw-alias-label-primary);}
-.tb-chip{display:inline-flex;align-items:center;gap:6px;font-size:11px;color:var(--dsw-alias-label-secondary);}
+.tb-link{color:var(--dsw-alias-link);cursor:pointer;font-size:11.5px;background:none;border:none;padding:0;}
+.tb-kind{font-size:10px;border-radius:4px;padding:0 6px;background:color-mix(in srgb, var(--dsw-alias-link) 10%, var(--dsw-alias-bg-layer-2));border:1px solid color-mix(in srgb, var(--dsw-alias-link) 25%, var(--dsw-alias-border-l1));color:var(--dsw-alias-link);}
+.tb-cards{display:flex;flex-direction:column;gap:8px;padding:8px 0;max-width:var(--dsh-composer-card-max-width, 960px);margin:0 auto;width:100%;}
+.tb-card-note{display:flex;gap:10px;align-items:flex-start;border:1px solid color-mix(in srgb, var(--dsw-alias-link) 30%, var(--dsw-alias-border-l1));background:color-mix(in srgb, var(--dsw-alias-link) 5%, var(--dsw-alias-bg-layer-1));border-radius:12px;padding:12px 14px;}
+.tb-card-note.tb-accent{border-color:color-mix(in srgb, var(--dsw-alias-link) 45%, var(--dsw-alias-border-l1));}
+.tb-card-note.tb-idle{border-color:color-mix(in srgb, var(--dsw-alias-state-warn-primary) 35%, var(--dsw-alias-border-l1));background:color-mix(in srgb, var(--dsw-alias-state-warn-primary) 6%, var(--dsw-alias-bg-layer-1));}
+.tb-card-icon{width:28px;height:28px;flex:none;border-radius:8px;background:color-mix(in srgb, var(--dsw-alias-link) 14%, transparent);color:var(--dsw-alias-link);display:flex;align-items:center;justify-content:center;}
+.tb-card-icon.tb-warn-icon{background:color-mix(in srgb, var(--dsw-alias-state-warn-primary) 14%, transparent);color:var(--dsw-alias-state-warn-primary);}
+.tb-card-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px;}
+.tb-titlerow{display:flex;align-items:center;gap:8px;min-width:0;}
+.tb-card-note .tb-t{font-weight:600;font-size:13px;color:var(--dsw-alias-label-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.tb-card-note .tb-repo{margin-left:auto;align-self:center;}
+.tb-desc{font-size:11.5px;color:var(--dsw-alias-label-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.tb-card-note .tb-btn{height:26px;padding:0 11px;font-size:11.5px;border-radius:7px;}
+.tb-card-note .tb-cardrow{margin-top:3px;}
+.tb-chip{display:inline-flex;align-items:center;gap:6px;font-size:11px;color:var(--dsw-alias-link);}
 `;
 
     function ZoneDoc({ content, t }) {
@@ -501,7 +512,7 @@ window.__ModuleLoader__.load({
       const match = x => (repo === '' || x.repo === repo) && (q === '' || x.title.toLowerCase().includes(q) || x.description.toLowerCase().includes(q));
       const columns = [
         ['planned', t('colPlanned'), 'var(--dsw-alias-label-secondary)'],
-        ['active', t('colActive'), 'var(--dsw-alias-brand-primary)'],
+        ['active', t('colActive'), 'var(--dsw-alias-link)'],
         ['done', t('colDone'), 'var(--dsw-alias-label-primary)'],
       ];
       const detailTask = view.kind === 'detail' ? taskOf(state, view.taskId) : undefined;
@@ -608,52 +619,71 @@ window.__ModuleLoader__.load({
       if (cards === null && err === '') return null;
       const notes = [];
       if (err !== '') notes.push(h('div', { className: 'tb-warn', role: 'alert', key: 'err' }, t('actionFailed', { e: err })));
+      const icon = kind => h('div', { className: 'tb-card-icon' + (kind === 'idle' ? ' tb-warn-icon' : '') },
+        kind === 'idle'
+          ? h('svg', { width: 15, height: 15, viewBox: '0 0 24 24', fill: 'none', 'aria-hidden': true },
+              h('circle', { cx: 12, cy: 12, r: 8.5, stroke: 'currentColor', strokeWidth: 2 }),
+              h('path', { d: 'M12 7.5V12l3 2', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round' }))
+          : kind === 'link'
+            ? h('svg', { width: 15, height: 15, viewBox: '0 0 24 24', fill: 'none', 'aria-hidden': true },
+                h('path', { d: 'M9 15l6-6M8.5 12.5l-2 2a3.5 3.5 0 105 5l2-2M15.5 11.5l2-2a3.5 3.5 0 10-5-5l-2 2', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round' }))
+            : h(KanbanIcon, { size: 15 }));
       for (const draft of cards?.drafts ?? []) {
         if (editing && editing.id === draft.id) {
           notes.push(h('div', { className: 'tb-card-note tb-accent', key: `e-${draft.id}` },
-            h('div', { className: 'tb-t' }, t('draftTitle', { t: draft.title })),
-            h('div', { className: 'tb-field' }, h('span', { className: 'tb-label' }, t('fieldTitle')),
-              h('input', { className: 'tb-input', value: editing.title, onChange: e => setEditing({ ...editing, title: e.target.value }) })),
-            h('div', { className: 'tb-field' }, h('span', { className: 'tb-label' }, t('fieldDesc')),
-              h('textarea', { className: 'tb-area', value: editing.description, onChange: e => setEditing({ ...editing, description: e.target.value }) })),
-            h('div', { className: 'tb-meta' }, draft.repo),
-            h('div', { className: 'tb-cardrow' },
-              h('button', {
-                className: 'tb-btn tb-primary tb-small', disabled: busy || editing.title.trim() === '',
-                onClick: () => act(async () => { await post('task/promote', { id: draft.id, title: editing.title, description: editing.description }); setEditing(null); }),
-              }, t('saveCreate')),
-              h('button', {
-                className: 'tb-btn tb-small', disabled: busy || editing.title.trim() === '',
-                onClick: () => act(async () => { await post('task/promote', { id: draft.id, title: editing.title, description: editing.description, linkSessionId: sessionId }); setEditing(null); }),
-              }, t('saveLink')),
-              h('button', { className: 'tb-btn tb-small', disabled: busy, onClick: () => setEditing(null) }, t('cancelEdit')))));
+            icon('draft'),
+            h('div', { className: 'tb-card-body' },
+              h('div', { className: 'tb-titlerow' },
+                h('span', { className: 'tb-t' }, t('draftTitle', { t: draft.title })),
+                h('span', { className: 'tb-repo' }, draft.repo.split('/').pop())),
+              h('div', { className: 'tb-field' }, h('span', { className: 'tb-label' }, t('fieldTitle')),
+                h('input', { className: 'tb-input', value: editing.title, onChange: e => setEditing({ ...editing, title: e.target.value }) })),
+              h('div', { className: 'tb-field' }, h('span', { className: 'tb-label' }, t('fieldDesc')),
+                h('textarea', { className: 'tb-area', value: editing.description, onChange: e => setEditing({ ...editing, description: e.target.value }) })),
+              h('div', { className: 'tb-cardrow' },
+                h('button', {
+                  className: 'tb-btn tb-primary tb-small', disabled: busy || editing.title.trim() === '',
+                  onClick: () => act(async () => { await post('task/promote', { id: draft.id, title: editing.title, description: editing.description }); setEditing(null); }),
+                }, t('saveCreate')),
+                h('button', {
+                  className: 'tb-btn tb-small', disabled: busy || editing.title.trim() === '',
+                  onClick: () => act(async () => { await post('task/promote', { id: draft.id, title: editing.title, description: editing.description, linkSessionId: sessionId }); setEditing(null); }),
+                }, t('saveLink')),
+                h('button', { className: 'tb-btn tb-small', disabled: busy, onClick: () => setEditing(null) }, t('cancelEdit'))))));
           continue;
         }
         notes.push(h('div', { className: 'tb-card-note tb-accent', key: `d-${draft.id}` },
-          h('div', { className: 'tb-t' }, t('draftTitle', { t: draft.title })),
-          h('div', { className: 'tb-meta' }, `${draft.repo} · ${t('draftHint')}`),
-          draft.description ? h('div', { className: 'tb-meta' }, draft.description.slice(0, 120)) : null,
-          h('div', { className: 'tb-cardrow' },
-            h('button', { className: 'tb-btn tb-primary tb-small', disabled: busy, onClick: () => act(() => post('task/promote', { id: draft.id })) }, t('draftConfirm')),
-            h('button', { className: 'tb-btn tb-small', disabled: busy, onClick: () => act(() => post('task/promote', { id: draft.id, linkSessionId: sessionId })) }, t('draftLink')),
-            h('button', { className: 'tb-btn tb-small', disabled: busy, onClick: () => setEditing({ id: draft.id, title: draft.title, description: draft.description }) }, t('edit')),
-            h('button', { className: 'tb-btn tb-small', disabled: busy, onClick: () => act(() => post('task/discard', { id: draft.id })) }, t('draftDiscard')))));
+          icon('draft'),
+          h('div', { className: 'tb-card-body' },
+            h('div', { className: 'tb-titlerow' },
+              h('span', { className: 'tb-t' }, t('draftTitle', { t: draft.title })),
+              h('span', { className: 'tb-repo' }, draft.repo.split('/').pop())),
+            h('div', { className: 'tb-desc' }, draft.description || t('draftHint')),
+            h('div', { className: 'tb-cardrow' },
+              h('button', { className: 'tb-btn tb-primary tb-small', disabled: busy, onClick: () => act(() => post('task/promote', { id: draft.id })) }, t('draftConfirm')),
+              h('button', { className: 'tb-btn tb-small', disabled: busy, onClick: () => act(() => post('task/promote', { id: draft.id, linkSessionId: sessionId })) }, t('draftLink')),
+              h('button', { className: 'tb-btn tb-small', disabled: busy, onClick: () => setEditing({ id: draft.id, title: draft.title, description: draft.description }) }, t('edit')),
+              h('button', { className: 'tb-btn tb-small', disabled: busy, onClick: () => act(() => post('task/discard', { id: draft.id })) }, t('draftDiscard'))))));
       }
       if (cards?.suggestion) {
         notes.push(h('div', { className: 'tb-card-note', key: 'sug' },
-          h('div', { className: 'tb-t' }, t('suggestTitle', { t: cards.suggestion.title })),
-          h('div', { className: 'tb-meta' }, t('suggestHint')),
-          h('div', { className: 'tb-cardrow' },
-            h('button', { className: 'tb-btn tb-primary tb-small', disabled: busy, onClick: () => act(() => post('link', { sessionId, taskId: cards.suggestion.taskId, origin: 'confirmed-suggestion' })) }, t('suggestLink')),
-            h('button', { className: 'tb-btn tb-small', disabled: busy, onClick: () => act(() => post('suggest/dismiss', { sessionId, rejectTaskId: cards.suggestion.taskId })) }, t('suggestSkip')))));
+          icon('link'),
+          h('div', { className: 'tb-card-body' },
+            h('div', { className: 'tb-titlerow' }, h('span', { className: 'tb-t' }, t('suggestTitle', { t: cards.suggestion.title }))),
+            h('div', { className: 'tb-desc' }, t('suggestHint')),
+            h('div', { className: 'tb-cardrow' },
+              h('button', { className: 'tb-btn tb-primary tb-small', disabled: busy, onClick: () => act(() => post('link', { sessionId, taskId: cards.suggestion.taskId, origin: 'confirmed-suggestion' })) }, t('suggestLink')),
+              h('button', { className: 'tb-btn tb-small', disabled: busy, onClick: () => act(() => post('suggest/dismiss', { sessionId, rejectTaskId: cards.suggestion.taskId })) }, t('suggestSkip'))))));
       }
       if (cards?.idleDue && cards.linkedTaskId) {
-        notes.push(h('div', { className: 'tb-card-note', key: 'idle' },
-          h('div', { className: 'tb-t' }, t('idleTitle', { m: cards.idleMinutes ?? 30 })),
-          h('div', { className: 'tb-meta' }, t('idleHint')),
-          h('div', { className: 'tb-cardrow' },
-            h('button', { className: 'tb-btn tb-primary tb-small', disabled: busy, onClick: () => act(() => post('handoff', { sessionId })) }, t('idleDo')),
-            h('button', { className: 'tb-btn tb-small', disabled: busy, onClick: () => act(() => post('suggest/dismiss', { sessionId })) }, t('idleLater')))));
+        notes.push(h('div', { className: 'tb-card-note tb-idle', key: 'idle' },
+          icon('idle'),
+          h('div', { className: 'tb-card-body' },
+            h('div', { className: 'tb-titlerow' }, h('span', { className: 'tb-t' }, t('idleTitle', { m: cards.idleMinutes ?? 30 }))),
+            h('div', { className: 'tb-desc' }, t('idleHint')),
+            h('div', { className: 'tb-cardrow' },
+              h('button', { className: 'tb-btn tb-primary tb-small', disabled: busy, onClick: () => act(() => post('handoff', { sessionId })) }, t('idleDo')),
+              h('button', { className: 'tb-btn tb-small', disabled: busy, onClick: () => act(() => post('suggest/dismiss', { sessionId })) }, t('idleLater'))))));
       }
       if (notes.length === 0) return null;
       return h('div', { className: 'tb-cards' }, h('style', null, CSS), notes);
@@ -664,7 +694,7 @@ window.__ModuleLoader__.load({
       const sessionId = typeof props === 'string' ? props : props?.sessionId;
       const { state } = useSnapshot();
       if (sessionId === undefined || linkOf(state, sessionId) === undefined) return null;
-      return h('span', { className: 'tb-chip', title: t0('markTitle'), style: { color: 'var(--dsw-alias-label-secondary)' } }, h(MarkIcon));
+      return h('span', { className: 'tb-chip', title: t0('markTitle') }, h(MarkIcon));
     }
     let t0 = key => key;
 
