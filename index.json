@@ -55,6 +55,31 @@
           "engines": { "dsh": ">=0.2.2-rc.5" }
         }
       ]
+    },
+    {
+      "name": "dsh-task-board",
+      "title": { "en": "Task board", "zh": "任务看板" },
+      "description": {
+        "en": "Kanban task board: planned/active/done columns with drag, optional session links, task-file handoff digests (.dsh/tasks) injected into new sessions started from a task, /handoff sedimentation of auto zones with anchors, and organize-and-archive with final retrospective and follow-up tasks. Requires DSH >=0.2.2-rc.5 web profile; auxiliary LLM calls reuse the session route or configured llmProvider/llmModel.",
+        "zh": "看板式任务管理：计划中/进行中/已完结三列可拖拽；会话可选关联；基于任务新建会话自动注入任务文件（.dsh/tasks）摘要；/handoff 只沉淀自动区并带锚点；完结后整理归档（终版复盘+遗留派生任务，归档不删除）。需 DSH >=0.2.2-rc.5 web profile；辅助 LLM 调用复用会话路由或配置 llmProvider/llmModel。"
+      },
+      "icon": "icons/dsh-task-board.svg",
+      "author": "zousiquan",
+      "homepage": "https://github.com/zousiquan/dsh-plugins/tree/main/packages/dsh-task-board#readme",
+      "repository": { "url": "https://github.com/zousiquan/dsh-plugins", "directory": "packages/dsh-task-board" },
+      "versions": [
+        {
+          "version": "1.0.0",
+          "publishTimestamp": 1796212292,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/zousiquan/dsh-plugins.git",
+            "commit": "2459daf0164d42282a9db2e0f6b0ccad6ee28329",
+            "path": "packages/dsh-task-board"
+          },
+          "engines": { "dsh": ">=0.2.2-rc.5" }
+        }
+      ]
     }
   ]
 }
