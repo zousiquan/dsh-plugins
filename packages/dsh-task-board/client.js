@@ -50,8 +50,15 @@ window.__ModuleLoader__.load({
       createTitle: '新建任务',
       fieldTitle: '标题',
       fieldDesc: '描述（预填任务文件目标区）',
-      fieldRepo: '仓库根目录（绝对路径）',
-      repoHint: '需已存在的目录；创建后会记住上次选择',
+      fieldRepo: '代码仓库（可选，绝对路径）',
+      repoHint: '留空则不绑定代码仓库，基于任务新建会话用默认工作区；会记住上次选择',
+      noRepo: '无代码仓库',
+      repoNone: '未指派',
+      codeRepos: '代码仓库',
+      pickTitle: '选择工作目录',
+      pickDefault: '默认工作区',
+      pickCustom: '自定义路径（绝对）',
+      remove: '移除',
       create: '创建',
       saving: '创建中…',
       archiving: '归档中…',
@@ -132,8 +139,15 @@ window.__ModuleLoader__.load({
       createTitle: 'New task',
       fieldTitle: 'Title',
       fieldDesc: 'Description (pre-fills the task file goal zone)',
-      fieldRepo: 'Repository root (absolute path)',
-      repoHint: 'Must exist; the last choice is remembered',
+      fieldRepo: 'Code repository (optional, absolute path)',
+      repoHint: 'Leave empty to bind no code repo; new sessions from the task use the default workspace; last choice remembered',
+      noRepo: 'No code repo',
+      repoNone: 'Unassigned',
+      codeRepos: 'Code repositories',
+      pickTitle: 'Choose working directory',
+      pickDefault: 'Default workspace',
+      pickCustom: 'Custom path (absolute)',
+      remove: 'Remove',
       create: 'Create',
       saving: 'Creating…',
       archiving: 'Archiving…',
@@ -234,6 +248,7 @@ window.__ModuleLoader__.load({
     const sessionCount = (state, id) => (state?.links ?? []).filter(l => l.taskId === id).length;
     const shortTime = iso => (iso ?? '').replace('T', ' ').slice(5, 16);
     const KIND_KEY = { design: 'kindDesign', dev: 'kindDev', investigate: 'kindInvestigate', fix: 'kindFix' };
+    const STATUS_KEY = { planned: 'colPlanned', active: 'colActive', done: 'colDone' };
 
     function KanbanIcon({ size }) {
       return h('svg', { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', 'aria-hidden': true, style: { display: 'block' } },
@@ -347,7 +362,7 @@ window.__ModuleLoader__.load({
       const submit = async () => {
         setBusy(true); setErr('');
         try {
-          await post('task/create', { title, description: desc, repo, draft: false, origin: 'board' });
+          await post('task/create', { title, description: desc, repos: repo.trim() !== '' ? [repo.trim()] : [], draft: false, origin: 'board' });
           try { globalThis.localStorage.setItem('tb-last-repo', repo); } catch (_e) { /* private mode */ }
           await refresh(); onDone();
         } catch (error) { setErr(error.message); setBusy(false); }
@@ -365,7 +380,7 @@ window.__ModuleLoader__.load({
             h('span', { className: 'tb-hint' }, t('repoHint'))),
           err ? h('div', { className: 'tb-warn', role: 'alert' }, err) : null,
           h('div', { className: 'tb-cardrow' },
-            h('button', { className: 'tb-btn tb-primary', disabled: busy || title.trim() === '' || repo === '', onClick: submit }, busy ? t('saving') : t('create')),
+            h('button', { className: 'tb-btn tb-primary', disabled: busy || title.trim() === '', onClick: submit }, busy ? t('saving') : t('create')),
             h('button', { className: 'tb-btn', disabled: busy, onClick: onClose }, t('cancel')))));
     }
 
@@ -423,7 +438,9 @@ window.__ModuleLoader__.load({
         onDragStart: e => { e.dataTransfer.setData('text/plain', task.id); e.dataTransfer.effectAllowed = 'move'; },
       },
         h('div', { className: 'tb-cardtitle' }, task.title),
-        h('span', { className: 'tb-repo' }, task.repo.split('/').pop()),
+        h('span', { className: 'tb-repo', title: (task.repos ?? []).join('\n') || t('noRepo') },
+          (task.repos ?? []).length === 0 ? t('noRepo')
+            : `${task.repos[0].split('/').pop()}${task.repos.length > 1 ? ` +${task.repos.length - 1}` : ''}`),
         h('div', { className: 'tb-meta' }, `${n === 0 ? t('noSessions') : t('sessions', { n })} · ${task.archivedAt ? t('archivedAt', { t: shortTime(task.archivedAt) }) : stamp}`),
         h('div', { className: 'tb-cardrow' },
           !task.archivedAt ? h('button', { className: 'tb-btn tb-primary tb-small', disabled: busy, onClick: () => onNewSession(task) }, t('newSession')) : null,
@@ -441,6 +458,42 @@ window.__ModuleLoader__.load({
                   h('option', { value: 'planned' }, t('colPlanned')),
                   h('option', { value: 'active' }, t('colActive')),
                   h('option', { value: 'done' }, t('colDone')))));
+    }
+
+    function RepoPicker({ t, task, busy, onClose, onPick }) {
+      const [custom, setCustom] = useState('');
+      return h('div', { className: 'tb-overlay', onClick: () => { if (!busy) onClose(); } },
+        h('div', { className: 'tb-modal', onClick: e => e.stopPropagation() },
+          h('h2', null, `${t('pickTitle')} · ${task.title}`),
+          h('div', { className: 'tb-cardrow' },
+            (task.repos ?? []).map(r => h('button', { key: r, className: 'tb-btn', disabled: busy, onClick: () => onPick(r), title: r }, r.split('/').pop())),
+            h('button', { className: 'tb-btn', disabled: busy, onClick: () => onPick(null) }, t('pickDefault'))),
+          h('div', { className: 'tb-field' }, h('span', { className: 'tb-label' }, t('pickCustom')),
+            h('div', { className: 'tb-cardrow' },
+              h('input', { className: 'tb-input', value: custom, onChange: e => setCustom(e.target.value) }),
+              h('button', { className: 'tb-btn tb-primary', disabled: busy || custom.trim() === '', onClick: () => onPick(custom.trim()) }, t('confirm')))),
+          h('div', { className: 'tb-cardrow' }, h('button', { className: 'tb-btn', disabled: busy, onClick: onClose }, t('cancel')))));
+    }
+
+    function ReposPanel({ t, task, busy, onError }) {
+      const [val, setVal] = useState('');
+      const setRepos = async list => {
+        try { await post('task/patch', { id: task.id, repos: list }); await refresh(); }
+        catch (e) { onError(e.message); }
+      };
+      return h('div', { className: 'tb-panel' },
+        h('div', { className: 'tb-panelhead' }, t('codeRepos')),
+        (task.repos ?? []).map(r => h('div', { className: 'tb-row', key: r },
+          h('span', { title: r, style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, r),
+          h('span', { className: 'tb-spacer' }),
+          h('button', { className: 'tb-link', disabled: busy, onClick: () => void setRepos((task.repos ?? []).filter(x => x !== r)) }, t('remove')))),
+        (task.repos ?? []).length === 0 ? h('div', { className: 'tb-row' }, t('noRepo')) : null,
+        h('div', { className: 'tb-row' },
+          h('input', { className: 'tb-input', value: val, onChange: e => setVal(e.target.value), placeholder: t('pickCustom') }),
+          h('button', {
+            className: 'tb-btn tb-small', disabled: busy || val.trim() === '',
+            onClick: () => { const v = val.trim(); setVal(''); void setRepos([...(task.repos ?? []), v]); },
+          }, t('followAdd'))));
     }
 
     function BoardPage({ t, ctx }) {
@@ -465,11 +518,13 @@ window.__ModuleLoader__.load({
         void loadFile(task.id);
       }, [loadFile]);
 
-      const newSession = useCallback(async task => {
+      const newSession = useCallback(task => setDialog({ kind: 'pick', task }), []);
+      const createSession = useCallback(async (task, repo) => {
         setBusy(true); setErr('');
         try {
-          const v = await post('session/create', { taskId: task.id });
+          const v = await post('session/create', { taskId: task.id, repo: repo ?? undefined });
           await refresh();
+          setDialog(null);
           ctx.uiWorkspace.openSession(v.sessionId);
         } catch (e) { setErr(e.message); }
         setBusy(false);
@@ -506,10 +561,10 @@ window.__ModuleLoader__.load({
       }
       if (state === null) return h('div', { className: 'tb-root' }, h('style', null, CSS), h('div', { className: 'tb-meta' }, t('loading')));
 
-      const repos = [...new Set(state.tasks.map(x => x.repo))];
+      const repos = [...new Set(state.tasks.flatMap(x => x.repos ?? []))];
       const q = query.trim().toLowerCase();
       const matchActive = q !== '' || repo !== '';
-      const match = x => (repo === '' || x.repo === repo) && (q === '' || x.title.toLowerCase().includes(q) || x.description.toLowerCase().includes(q));
+      const match = x => (repo === '' || (repo === '__none__' ? (x.repos ?? []).length === 0 : (x.repos ?? []).includes(repo))) && (q === '' || x.title.toLowerCase().includes(q) || x.description.toLowerCase().includes(q));
       const columns = [
         ['planned', t('colPlanned'), 'var(--dsw-alias-label-secondary)'],
         ['active', t('colActive'), 'var(--dsw-alias-link)'],
@@ -520,7 +575,7 @@ window.__ModuleLoader__.load({
       const controls = h(React.Fragment, null,
         h('input', { className: 'tb-search', placeholder: t('search'), value: query, onChange: e => setQuery(e.target.value) }),
         h('select', { className: 'tb-input', style: { width: 'auto' }, value: repo, onChange: e => setRepo(e.target.value) },
-          h('option', { value: '' }, t('repoAll')), repos.map(r => h('option', { key: r, value: r }, r))));
+          h('option', { value: '' }, t('repoAll')), h('option', { value: '__none__' }, t('repoNone')), repos.map(r => h('option', { key: r, value: r }, r))));
 
       return h('div', { className: 'tb-root' },
         h('style', null, CSS),
@@ -529,7 +584,7 @@ window.__ModuleLoader__.load({
             view.kind === 'board' ? null : h('button', { className: 'tb-btn tb-small', onClick: () => setView({ kind: 'board' }) }, '← ' + t('backBoard')),
             h('div', null,
               h('h1', { className: 'tb-title' }, view.kind === 'detail' && detailTask ? detailTask.title : view.kind === 'archive' ? t('archivedView') : t('title')),
-              h('p', { className: 'tb-sub' }, view.kind === 'detail' && detailTask ? `${detailTask.repo} · ${detailTask.status}` : t('subtitle'))),
+              h('p', { className: 'tb-sub', title: detailTask ? (detailTask.repos ?? []).join('\n') : '' }, view.kind === 'detail' && detailTask ? `${(detailTask.repos ?? []).length === 0 ? t('noRepo') : detailTask.repos.map(r => r.split('/').pop()).join(', ')} · ${t(STATUS_KEY[detailTask.status])}` : t('subtitle'))),
             h('span', { className: 'tb-spacer' }),
             view.kind !== 'detail' ? controls : null,
             view.kind === 'board' ? h('button', { className: 'tb-btn', onClick: () => setView({ kind: 'archive' }) }, `${t('archiveEntry')} · ${state.tasks.filter(x => x.archivedAt).length}`) : null,
@@ -575,6 +630,7 @@ window.__ModuleLoader__.load({
                     h('button', { className: 'tb-btn tb-small', style: { marginTop: 8 }, onClick: () => void loadFile(detailTask.id) }, t('retryFile')))
                   : h('div', { className: 'tb-docbody' }, t('loading'))),
             h('div', { className: 'tb-side' },
+              h(ReposPanel, { t, task: detailTask, busy, onError: setErr }),
               h('div', { className: 'tb-panel' },
                 h('div', { className: 'tb-panelhead' }, `${t('detailSessions')} · ${sessionCount(state, detailTask.id)}`),
                 state.links.filter(l => l.taskId === detailTask.id).map(l => {
@@ -593,7 +649,8 @@ window.__ModuleLoader__.load({
                   `${c.from} → ${c.to}`, h('span', { className: 'tb-spacer' }), h('span', { className: 'tb-meta' }, `${c.by} · ${shortTime(c.at)}`))),
                 state.changes.filter(c => c.taskId === detailTask.id).length === 0 ? h('div', { className: 'tb-row' }, t('created', { t: shortTime(detailTask.createdAt) })) : null))) : null),
         dialog && dialog.kind === 'create' ? h(CreateDialog, { t, repos, onClose: () => setDialog(null), onDone: () => setDialog(null) }) : null,
-        dialog && dialog.kind === 'archive' ? h(ArchiveDialog, { t, task: dialog.task, onClose: () => setDialog(null), onDone: () => setDialog(null) }) : null);
+        dialog && dialog.kind === 'archive' ? h(ArchiveDialog, { t, task: dialog.task, onClose: () => setDialog(null), onDone: () => setDialog(null) }) : null,
+        dialog && dialog.kind === 'pick' ? h(RepoPicker, { t, task: dialog.task, busy, onClose: () => setDialog(null), onPick: repo => void createSession(dialog.task, repo) }) : null);
     }
 
     /** Per-session cards above the composer: draft confirmation / link suggestion / idle sediment. */
@@ -635,7 +692,8 @@ window.__ModuleLoader__.load({
             h('div', { className: 'tb-card-body' },
               h('div', { className: 'tb-titlerow' },
                 h('span', { className: 'tb-t' }, t('draftTitle', { t: draft.title })),
-                h('span', { className: 'tb-repo' }, draft.repo.split('/').pop())),
+                h('span', { className: 'tb-repo', title: (draft.repos ?? []).join('\n') || t('noRepo') },
+                  (draft.repos ?? []).length === 0 ? t('noRepo') : `${draft.repos[0].split('/').pop()}${draft.repos.length > 1 ? ` +${draft.repos.length - 1}` : ''}`)),
               h('div', { className: 'tb-field' }, h('span', { className: 'tb-label' }, t('fieldTitle')),
                 h('input', { className: 'tb-input', value: editing.title, onChange: e => setEditing({ ...editing, title: e.target.value }) })),
               h('div', { className: 'tb-field' }, h('span', { className: 'tb-label' }, t('fieldDesc')),
@@ -657,7 +715,8 @@ window.__ModuleLoader__.load({
           h('div', { className: 'tb-card-body' },
             h('div', { className: 'tb-titlerow' },
               h('span', { className: 'tb-t' }, t('draftTitle', { t: draft.title })),
-              h('span', { className: 'tb-repo' }, draft.repo.split('/').pop())),
+              h('span', { className: 'tb-repo', title: (draft.repos ?? []).join('\n') || t('noRepo') },
+                (draft.repos ?? []).length === 0 ? t('noRepo') : `${draft.repos[0].split('/').pop()}${draft.repos.length > 1 ? ` +${draft.repos.length - 1}` : ''}`)),
             h('div', { className: 'tb-desc' }, draft.description || t('draftHint')),
             h('div', { className: 'tb-cardrow' },
               h('button', { className: 'tb-btn tb-primary tb-small', disabled: busy, onClick: () => act(() => post('task/promote', { id: draft.id })) }, t('draftConfirm')),

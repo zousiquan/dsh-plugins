@@ -24,8 +24,9 @@
  */
 import { randomUUID, createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { mkdir, readFile, writeFile, rename, copyFile, unlink } from 'node:fs/promises'
+import { dirname, join, basename, isAbsolute } from 'node:path'
+import { homedir } from 'node:os'
 import { defineTool, ToolArgsError } from '@deepseek-ai/dsh-tools'
 import { defineDomain, domainTable } from '@deepseek-ai/dsh-storage-domain'
 import { createUserMessage, BlockAssembler } from '@deepseek-ai/dsh-llm'
@@ -40,7 +41,7 @@ export const inject = [
 
 /** User-tunable row config (schemastery). */
 export const Config = z.object({
-  digestDir: z.string().default('.dsh/tasks'),
+  tasksDir: z.string().default('~/.dsh/task-board'),
   materialize: z.boolean().default(true),
   injectionBudgetBytes: z.number().default(16384),
   idleSuggestMinutes: z.number().default(30),
@@ -62,7 +63,8 @@ const taskSchema = zod.object({
   id: zod.string(),
   title: zod.string(),
   description: zod.string(),
-  repo: zod.string(),
+  repo: zod.string().nullable().optional(),
+  repos: zod.array(zod.string()).optional(),
   status: zod.enum(STATUSES),
   archivedAt: zod.string().nullable(),
   draft: zod.boolean(),
@@ -201,6 +203,33 @@ export async function apply(ctx, config) {
   const rejections = domain.table('rejections')
   const suggestions = domain.table('suggestions')
 
+  // Unified task repository root (profile-level), independent of code repos.
+  const tasksRoot = config.tasksDir.startsWith('~')
+    ? join(homedir(), config.tasksDir.slice(1))
+    : config.tasksDir
+  // One-time migration: legacy per-repo relative digest paths -> unified root,
+  // and legacy single `repo` -> multi `repos` (editable code-repo bindings).
+  for (const [id, task] of tasks.entries()) {
+    let digestPath = task.digestPath
+    if (!isAbsolute(digestPath)) {
+      const target = join(tasksRoot, basename(digestPath))
+      const source = task.repo ? join(task.repo, digestPath) : null
+      try {
+        if (source !== null && existsSync(source) && !existsSync(target)) {
+          await mkdir(tasksRoot, { recursive: true })
+          try { await rename(source, target) } catch (_e) { await copyFile(source, target); await unlink(source) }
+        }
+      } catch (error) {
+        ctx.logger.warn('task-board: task-file migration failed', error)
+      }
+      digestPath = target
+    }
+    const repos = Array.isArray(task.repos) ? task.repos : (task.repo ? [task.repo] : [])
+    if (digestPath !== task.digestPath || !Array.isArray(task.repos) || task.repo != null) {
+      await tasks.put(id, { ...task, digestPath, repos, repo: null })
+    }
+  }
+
   // Log-derived duplicate guard for injected snapshots (resume / fork safety).
   const presence = await ctx.sessionProjections.register({
     key: 'taskBoardContextPresent',
@@ -243,7 +272,7 @@ export async function apply(ctx, config) {
 
   async function readContent(task) {
     if (config.materialize && task.digestPath !== '') {
-      try { return await readFile(join(task.repo, task.digestPath), 'utf8') } catch (_e) { /* fall through */ }
+      try { return await readFile(task.digestPath, 'utf8') } catch (_e) { /* fall through */ }
     }
     return task.content ?? initialFile(task)
   }
@@ -251,7 +280,7 @@ export async function apply(ctx, config) {
   async function writeContent(task, content) {
     const digestHash = hashOf(content)
     if (config.materialize && task.digestPath !== '') {
-      const abs = join(task.repo, task.digestPath)
+      const abs = task.digestPath
       await mkdir(dirname(abs), { recursive: true })
       await writeFile(abs, content, 'utf8')
       await tasks.put(task.id, { ...task, digestHash, content: null, updatedAt: now() })
@@ -399,22 +428,23 @@ export async function apply(ctx, config) {
     const created = []
     for (const fu of followUps ?? []) {
       if (typeof fu?.title !== 'string' || fu.title.trim() === '') continue
-      created.push(await createTask({ title: fu.title.trim(), description: fu.description ?? '', repo: task.repo, draft: false, origin: 'archive', sessionId: null, link: false }))
+      created.push(await createTask({ title: fu.title.trim(), description: fu.description ?? '', repos: task.repos ?? [], draft: false, origin: 'archive', sessionId: null, link: false }))
     }
     await tasks.put(taskId, { ...taskOf(taskId), archivedAt: now(), updatedAt: now() })
     return { taskId, followUps: created.map(t => t.id) }
   }
 
-  async function createTask({ title, description, repo, draft, origin, sessionId, link }) {
+  async function createTask({ title, description, repos, draft, origin, sessionId, link }) {
     if (typeof title !== 'string' || title.trim() === '') throw new ToolArgsError(['title must not be empty'])
-    if (typeof repo !== 'string' || repo === '' || !existsSync(repo)) throw new Error(`repo directory does not exist: ${repo}`)
+    const list = [...new Set((Array.isArray(repos) ? repos : []).map(r => String(r).trim()).filter(Boolean))]
+    for (const r of list) if (!existsSync(r)) throw new Error(`repo directory does not exist: ${r}`)
     const id = `task-${randomUUID().slice(0, 8)}`
     const stamp = now()
     const task = {
-      id, title: title.trim(), description: (description ?? '').trim(), repo,
+      id, title: title.trim(), description: (description ?? '').trim(), repo: null, repos: list,
       status: 'planned', archivedAt: null, draft: Boolean(draft), origin,
       sourceSessionId: sessionId ?? null,
-      digestPath: join(config.digestDir, `${slugOf(title)}-${id}.md`),
+      digestPath: join(tasksRoot, `${slugOf(title)}-${id}.md`),
       digestHash: '', content: null, createdAt: stamp, updatedAt: stamp,
       lastHandoffAt: null, handoffCount: 0,
     }
@@ -512,7 +542,9 @@ export async function apply(ctx, config) {
   route('/api/task-board/task/create', ['POST'], async request => {
     const b = await bodyOf(request)
     return ok(await createTask({
-      title: b.title, description: b.description, repo: b.repo, draft: b.draft === true,
+      title: b.title, description: b.description,
+      repos: Array.isArray(b.repos) ? b.repos : (typeof b.repo === 'string' && b.repo !== '' ? [b.repo] : []),
+      draft: b.draft === true,
       origin: b.origin ?? 'board', sessionId: b.sessionId ?? null, link: b.link === true,
     }))
   })
@@ -546,6 +578,11 @@ export async function apply(ctx, config) {
     if (task === undefined) return fail(`unknown task: ${b.id}`, 404)
     if (typeof b.title === 'string' && b.title.trim() !== '') task = { ...task, title: b.title.trim() }
     if (typeof b.description === 'string') task = { ...task, description: b.description }
+    if (Array.isArray(b.repos)) {
+      const list = [...new Set(b.repos.map(r => String(r).trim()).filter(Boolean))]
+      for (const r of list) if (!existsSync(r)) return fail(`repo directory does not exist: ${r}`)
+      task = { ...task, repos: list }
+    }
     await tasks.put(task.id, { ...task, updatedAt: now() })
     if (STATUSES.includes(b.status)) task = await recordChange(taskOf(task.id), b.status, 'manual')
     return ok(taskOf(task.id))
@@ -618,7 +655,11 @@ export async function apply(ctx, config) {
     if (task === undefined || task.draft) return fail(`unknown task: ${b.taskId}`, 404)
     const handle = await ctx.agents.create({})
     try {
-      await ctx.workingDirectory.set(handle.agent, task.repo, request.signal)
+      const chosen = typeof b.repo === 'string' && b.repo.trim() !== '' ? b.repo.trim() : null
+      if (chosen !== null) {
+        if (!existsSync(chosen)) throw new Error(`repo directory does not exist: ${chosen}`)
+        await ctx.workingDirectory.set(handle.agent, chosen, request.signal)
+      }
       await doLink(handle.agent.id, task.id, 'from-task')
     } catch (error) {
       await handle.dispose().catch(() => undefined)
@@ -642,10 +683,10 @@ export async function apply(ctx, config) {
       render: (_a, v) => [{ type: 'text', text: `任务草稿已生成：${v.title}（${v.id}）。等待用户在 composer 上方卡片确认创建。` }],
     },
     async execute(args, exec) {
-      let repo = args.repo
-      if (repo === undefined || repo === '') repo = await ctx.workingDirectory.ensure(exec.agent, exec.signal)
       const task = await createTask({
-        title: args.title, description: args.description, repo, draft: true,
+        title: args.title, description: args.description,
+        repos: typeof args.repo === 'string' && args.repo !== '' ? [args.repo] : [],
+        draft: true,
         origin: 'conversation', sessionId: exec.agent?.id ?? null, link: false,
       })
       return { id: task.id, title: task.title, draft: true }
@@ -748,7 +789,7 @@ export async function apply(ctx, config) {
       try {
         if (sub === 'new') {
           const repo = await ctx.workingDirectory.ensure(agent)
-          const task = await createTask({ title: arg, description: '', repo, draft: false, origin: 'command', sessionId: null, link: false })
+          const task = await createTask({ title: arg, description: '', repos: [repo], draft: false, origin: 'command', sessionId: null, link: false })
           return { kind: 'success', text: `已创建任务「${task.title}」（${task.id}），看板「计划中」。` }
         }
         if (sub === 'link') {

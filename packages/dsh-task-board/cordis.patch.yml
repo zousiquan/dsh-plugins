@@ -2,7 +2,7 @@
     - id: task-board
       name: 'dsh-task-board'
       config:
-        digestDir: .dsh/tasks
+        tasksDir: ~/.dsh/task-board
         materialize: true
         injectionBudgetBytes: 16384
         idleSuggestMinutes: 30
