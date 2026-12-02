@@ -60,8 +60,8 @@
       "name": "dsh-task-board",
       "title": { "en": "Task board", "zh": "任务看板" },
       "description": {
-        "en": "Kanban task board: planned/active/done columns with drag, optional session links, task-file handoff digests (.dsh/tasks) injected into new sessions started from a task, /handoff sedimentation of auto zones with anchors, and organize-and-archive with final retrospective and follow-up tasks. Requires DSH >=0.2.2-rc.5 web profile; auxiliary LLM calls reuse the session route or configured llmProvider/llmModel.",
-        "zh": "看板式任务管理：计划中/进行中/已完结三列可拖拽；会话可选关联；基于任务新建会话自动注入任务文件（.dsh/tasks）摘要；/handoff 只沉淀自动区并带锚点；完结后整理归档（终版复盘+遗留派生任务，归档不删除）。需 DSH >=0.2.2-rc.5 web profile；辅助 LLM 调用复用会话路由或配置 llmProvider/llmModel。"
+        "en": "Kanban task board: planned/active/done columns with drag, optional session links, handoff digests in a unified task repository (default ~/.dsh/task-board) injected into new sessions, optional editable multi code-repo bindings with a working-directory picker, /handoff sedimentation of auto zones with anchors, and organize-and-archive with final retrospective and follow-up tasks. Requires DSH >=0.2.2-rc.5 web profile; auxiliary LLM calls reuse the session route or configured llmProvider/llmModel.",
+        "zh": "看板式任务管理：计划中/进行中/已完结三列可拖拽；会话可选关联；统一任务仓库（默认 ~/.dsh/task-board）沉淀交接摘要并注入基于任务新建的会话；代码仓库可选、可多绑、可编辑，新建会话弹工作目录选择器；/handoff 只沉淀自动区并带锚点；完结后整理归档（终版复盘+遗留派生任务，归档不删除）。需 DSH >=0.2.2-rc.5 web profile；辅助 LLM 调用复用会话路由或配置 llmProvider/llmModel。"
       },
       "icon": "icons/dsh-task-board.svg",
       "author": "zousiquan",
