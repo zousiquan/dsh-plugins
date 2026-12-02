@@ -78,6 +78,17 @@
             "path": "packages/dsh-task-board"
           },
           "engines": { "dsh": ">=0.2.2-rc.5" }
+        },
+        {
+          "version": "1.0.1",
+          "publishTimestamp": 1796213377,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/zousiquan/dsh-plugins.git",
+            "commit": "406f7a3a0388d0c71a8305bd78ce42819be1bcc0",
+            "path": "packages/dsh-task-board"
+          },
+          "engines": { "dsh": ">=0.2.2-rc.5" }
         }
       ]
     }
