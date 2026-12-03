@@ -49,7 +49,7 @@ export const Config = z.object({
   autoActiveTransition: z.string().default('auto'),
   llmProvider: z.string().default(''),
   llmModel: z.string().default(''),
-  maxOutputTokens: z.number().default(2048),
+  maxOutputTokens: z.number().default(4096),
   timeoutMs: z.number().default(60000),
 })
 
@@ -172,7 +172,7 @@ function renderInjection(task, content, budget) {
 /** Tail-bounded plain-text surface of a session: human + assistant text with event seqs. */
 function surfaceOf(session, maxBytes = 24000) {
   const lines = []
-  const events = session?.events ?? []
+  const events = (typeof session?.snapshotEvents === 'function' ? session.snapshotEvents() : session?.events) ?? []
   for (const event of events) {
     let role = null
     let message = null
@@ -191,6 +191,39 @@ function surfaceOf(session, maxBytes = 24000) {
     used += cost
   }
   return kept.join('\n')
+}
+
+/** Fuzzy title match: exact/substring first, then char-bigram Jaccard and
+ *  character coverage (CJK-friendly). Returns 0..1. */
+function matchScore(query, title) {
+  const q = String(query).toLowerCase().replace(/\s+/g, '')
+  const t = String(title).toLowerCase().replace(/\s+/g, '')
+  if (q === '' || t === '') return 0
+  if (t === q) return 1
+  if (t.includes(q) || q.includes(t)) return 0.9
+  const grams = s => {
+    const set = new Set()
+    if (s.length === 1) set.add(s)
+    for (let i = 0; i < s.length - 1; i++) set.add(s.slice(i, i + 2))
+    return set
+  }
+  const a = grams(q); const b = grams(t)
+  let inter = 0
+  for (const g of a) if (b.has(g)) inter++
+  const jac = inter / ((a.size + b.size - inter) || 1)
+  const ca = new Set(q); const cb = new Set(t)
+  let ci = 0
+  for (const c of ca) if (cb.has(c)) ci++
+  const cov = ci / (ca.size || 1)
+  return Math.max(jac, cov * 0.8)
+}
+
+/** Pure pick: clear winner -> task; close top scores -> candidate list; else null. */
+function chooseMatch(scored) {
+  if (scored.length === 0) return null
+  const [top, second] = scored
+  if (top.s >= 0.55 && (second === undefined || top.s - second.s >= 0.15)) return top.t
+  return scored.slice(0, 3).map(x => x.t)
 }
 
 export async function apply(ctx, config) {
@@ -253,12 +286,25 @@ export async function apply(ctx, config) {
   const allTasks = () => [...tasks.entries()].map(([, t]) => t)
   const taskOf = id => tasks.get(id)
   const linkOf = sessionId => links.get(sessionId)
-  const findTask = ref => {
+  /** Fuzzy title match: exact/substring first, then char-bigram Jaccard and
+   *  character coverage (CJK-friendly). Returns 0..1. */
+  const resolveTask = ref => {
     const byId = taskOf(ref)
-    if (byId !== undefined) return byId
-    const lower = String(ref).toLowerCase()
-    return allTasks().find(t => t.title.toLowerCase() === lower)
-      ?? allTasks().find(t => t.title.toLowerCase().includes(lower))
+    if (byId !== undefined && !byId.draft) return { kind: 'one', task: byId }
+    const scored = allTasks().filter(t => !t.draft)
+      .map(t => ({ t, s: matchScore(ref, t.title) }))
+      .filter(x => x.s >= 0.34)
+      .sort((a, b) => b.s - a.s)
+    const pick = chooseMatch(scored)
+    if (pick === null) return { kind: 'none' }
+    if (Array.isArray(pick)) return { kind: 'many', tasks: pick }
+    return { kind: 'one', task: pick }
+  }
+  const commandTask = ref => {
+    const r = resolveTask(ref)
+    if (r.kind === 'one') return { task: r.task }
+    if (r.kind === 'many') return { error: `匹配到多个任务：${r.tasks.map(t => `${t.id} ${t.title}`).join('；')}，请补充关键词或用 id` }
+    return { error: `没有匹配的任务：${ref}` }
   }
   const titleOf = sessionId => {
     try {
@@ -365,28 +411,34 @@ export async function apply(ctx, config) {
     }
   }
 
-  const SEDIMENT_SYSTEM = [
-    'You maintain the auto zones of a Chinese task handoff markdown file.',
-    'Given the current file and a session transcript, rewrite ONLY these four zones: 关键决策, 当前状态, 未决问题, 踩坑记录.',
-    'Return exactly four markdown sections with those headers, in that order, nothing else.',
-    'Keep still-true earlier entries; merge new facts; every new decision or pitfall line ends with an anchor like （锚：sess-<session id> / event-<seq>） built from the [role e<seq>] markers in the transcript.',
-    'Write in the language of the file (Chinese). Be concise; bullet lines. Do not invent facts absent from the transcript.',
-  ].join('\n')
-
   async function handoff(sessionId, taskRef, signal) {
     const link = linkOf(sessionId)
-    const task = taskRef !== undefined && taskRef !== '' ? findTask(taskRef) : (link === undefined ? undefined : taskOf(link.taskId))
-    if (task === undefined) throw new Error('session has no linked task; pass a task id or link first')
+    let task
+    if (taskRef !== undefined && taskRef !== '') {
+      const r = resolveTask(taskRef)
+      if (r.kind === 'none') throw new Error(`no task matches: ${taskRef}`)
+      if (r.kind === 'many') throw new Error(`ambiguous task "${taskRef}"; candidates: ${r.tasks.map(t => `${t.id} ${t.title}`).join(' | ')}`)
+      task = r.task
+    } else {
+      task = link === undefined ? undefined : taskOf(link.taskId)
+    }
+    if (task === undefined) throw new Error('session has no linked task; name a task or link first')
     const session = ctx.sessions.get(sessionId)
     if (session === undefined) throw new Error(`session not live: ${sessionId}`)
     const transcript = surfaceOf(session)
     if (transcript === '') throw new Error('session has no human/assistant text to sediment')
     const before = await readContent(task)
-    const input = `当前任务文件：\n${before}\n\n会话 transcript（sess-${sessionId}）：\n${transcript}`
-    const output = await llmText(SEDIMENT_SYSTEM, input, sessionId, signal)
     let after = before
+    // One small call per auto zone keeps every output well under the token cap.
     for (const name of AUTO_ZONES) {
-      const body = zoneBody(output, name)
+      const system = [
+        `You rewrite only the 「${name}」 zone of a Chinese task handoff markdown file.`,
+        'Return ONLY the zone body (markdown bullet lines), no header, no other zones, no preamble.',
+        'Keep still-true earlier entries; merge new facts from the transcript; every new decision or pitfall line ends with an anchor like （锚：sess-<session id> / event-<seq>） built from the [role e<seq>] markers.',
+        'Be concise (at most 8 bullets). Write in Chinese. Do not invent facts absent from the transcript.',
+      ].join('\n')
+      const input = `该区当前内容：\n${zoneBody(before, name) || '(空)'}\n\n任务文件全文参考：\n${before}\n\n会话 transcript（sess-${sessionId}）：\n${transcript}`
+      const body = (await llmText(system, input, sessionId, signal)).trim()
       if (body !== '') after = setZone(after, name, body)
     }
     after = after.replace(/^updated: .*$/m, `updated: ${now()}`)
@@ -463,7 +515,7 @@ export async function apply(ctx, config) {
     const shown = suggestions.get(sessionId)
     if (shown !== undefined && config.linkSuggest === 'once') return null
     const session = ctx.sessions.get(sessionId)
-    const first = (session?.events ?? []).find(e => e.type === 'user/message' && e.data?.source?.kind === 'user')
+    const first = ((typeof session?.snapshotEvents === 'function' ? session.snapshotEvents() : session?.events) ?? []).find(e => e.type === 'user/message' && e.data?.source?.kind === 'user')
     const text = first === undefined ? '' : (first.data.content ?? []).filter(b => b.type === 'text').map(b => b.text).join('\n')
     if (text.trim() === '') return null
     const candidates = allTasks().filter(t => !t.draft && t.archivedAt === null)
@@ -695,36 +747,83 @@ export async function apply(ctx, config) {
 
   ctx.tools.register(defineTool({
     name: 'task_link',
-    description: 'Link the current session to an existing kanban task by id or title, injecting the task handoff snapshot as background context. Use only when the user explicitly asks to associate this session with a task.',
-    parameters: { task: { type: 'string', required: true, description: 'Task id (task-xxxxxxxx) or exact/partial title.' } },
+    description: 'Link the current session to an existing kanban task, injecting the task handoff snapshot as background context. Accepts natural-language task references (fuzzy title match); ids are only a fallback. Use whenever the user asks to associate/attach/file this session under a task. When several tasks match closely, returns candidates instead of guessing — ask the user to pick.',
+    parameters: { task: { type: 'string', required: true, description: 'Task title in the user\'s own words (fuzzy matched), or task id as fallback.' } },
     output: {
-      schema: { type: 'object', additionalProperties: false, properties: { sessionId: { type: 'string' }, taskId: { type: 'string' }, title: { type: 'string' } } },
-      render: (_a, v) => [{ type: 'text', text: `本会话已关联任务「${v.title}」（${v.taskId}），任务摘要已注入背景上下文。` }],
+      schema: {
+        type: 'object', additionalProperties: false,
+        properties: {
+          sessionId: { type: 'string' }, taskId: { type: 'string' }, title: { type: 'string' },
+          ambiguous: { type: 'boolean' },
+          candidates: { type: 'array', items: { type: 'object', additionalProperties: false, properties: { id: { type: 'string' }, title: { type: 'string' } } } },
+        },
+      },
+      render: (_a, v) => [{
+        type: 'text',
+        text: v.ambiguous
+          ? `匹配到多个任务，请用户选择：${v.candidates.map(c => `${c.id} ${c.title}`).join('；')}`
+          : `本会话已关联任务「${v.title}」（${v.taskId}），任务摘要已注入背景上下文。`,
+      }],
     },
     async execute(args, exec) {
-      const task = findTask(args.task)
-      if (task === undefined) throw new ToolArgsError([`no task matches: ${args.task}`])
-      const link = await doLink(exec.agent.id, task.id, 'manual')
-      return { sessionId: link.sessionId, taskId: task.id, title: task.title }
+      const r = resolveTask(args.task)
+      if (r.kind === 'none') throw new ToolArgsError([`no task matches: ${args.task}`])
+      if (r.kind === 'many') return { ambiguous: true, candidates: r.tasks.map(t => ({ id: t.id, title: t.title })) }
+      const link = await doLink(exec.agent.id, r.task.id, 'manual')
+      return { sessionId: link.sessionId, taskId: r.task.id, title: r.task.title }
     },
   }))
 
   ctx.tools.register(defineTool({
     name: 'task_set_status',
-    description: 'Move a kanban task between planned / active / done. Use only when the user explicitly asks. Archiving is a separate user-reviewed flow and is not available here.',
+    description: 'Move a kanban task between planned / active / done. Accepts natural-language task references (fuzzy title match). Use when the user says a task is started/finished/done or asks to move it. Archiving is a separate user-reviewed flow and is not available here. Close matches return candidates — ask the user to pick.',
     parameters: {
-      task: { type: 'string', required: true, description: 'Task id or title.' },
+      task: { type: 'string', required: true, description: 'Task title in the user\'s own words (fuzzy matched), or task id as fallback.' },
       status: { type: 'string', enum: STATUSES, required: true, description: 'Target column.' },
     },
     output: {
-      schema: { type: 'object', additionalProperties: false, properties: { taskId: { type: 'string' }, status: { type: 'string' } } },
-      render: (_a, v) => [{ type: 'text', text: `任务 ${v.taskId} 状态 → ${v.status}` }],
+      schema: {
+        type: 'object', additionalProperties: false,
+        properties: {
+          taskId: { type: 'string' }, status: { type: 'string' },
+          ambiguous: { type: 'boolean' },
+          candidates: { type: 'array', items: { type: 'object', additionalProperties: false, properties: { id: { type: 'string' }, title: { type: 'string' } } } },
+        },
+      },
+      render: (_a, v) => [{
+        type: 'text',
+        text: v.ambiguous
+          ? `匹配到多个任务，请用户选择：${v.candidates.map(c => `${c.id} ${c.title}`).join('；')}`
+          : `任务 ${v.taskId} 状态 → ${v.status}`,
+      }],
     },
     async execute(args) {
-      const task = findTask(args.task)
-      if (task === undefined) throw new ToolArgsError([`no task matches: ${args.task}`])
-      const updated = await recordChange(task, args.status, 'manual')
+      const r = resolveTask(args.task)
+      if (r.kind === 'none') throw new ToolArgsError([`no task matches: ${args.task}`])
+      if (r.kind === 'many') return { ambiguous: true, candidates: r.tasks.map(t => ({ id: t.id, title: t.title })) }
+      const updated = await recordChange(r.task, args.status, 'manual')
       return { taskId: updated.id, status: updated.status }
+    },
+  }))
+
+  ctx.tools.register(defineTool({
+    name: 'task_handoff',
+    description: 'Sediment the current session\'s progress into its linked task (or a named task): rewrites only the auto zones of the unified task file with anchored conclusions, leaving hand zones untouched; the write is an ordinary file change the user reviews via git diff. Use when the user says 沉淀/记进任务/handoff/把进展写进任务. Never rewrite task files by any other means.',
+    parameters: {
+      task: { type: 'string', description: 'Optional task title (fuzzy matched) or id; defaults to the session\'s linked task.' },
+    },
+    output: {
+      schema: {
+        type: 'object', additionalProperties: false,
+        properties: {
+          taskId: { type: 'string' }, title: { type: 'string' }, path: { type: 'string' },
+          added: { type: 'integer' }, removed: { type: 'integer' },
+        },
+      },
+      render: (_a, v) => [{ type: 'text', text: `已沉淀到「${v.title}」：+${v.added} −${v.removed} 行（自动区）。文件 ${v.path}，请 git diff 审查后自行提交。` }],
+    },
+    async execute(args, exec) {
+      return handoff(exec.agent.id, args.task, exec.signal)
     },
   }))
 
@@ -775,7 +874,7 @@ export async function apply(ctx, config) {
     name: 'task-board',
     order: 10101,
     interpolate: false,
-    text: 'A kanban task board is available. When the user asks to track a work item, draft it with task_create (the user confirms the card); link the current session with task_link only when asked; move columns with task_set_status only when asked; discover tasks with task_list. Task handoff files live in the repository under the configured digestDir; read them for prior decisions before re-deriving context. Sedimentation is user-triggered via /handoff; do not rewrite task files yourself except through that flow.',
+    text: 'A kanban task board is available. Respond to natural language, never demand task ids: "立个任务/track this" -> task_create (user confirms the card); "关联/挂到/归到/算进…任务" -> task_link; "沉淀/记进任务/handoff/把进展写进任务" -> task_handoff; "开工了/做完了/完结" -> task_set_status; discover with task_list. Task references fuzzy-match titles; when a tool returns ambiguous candidates, ask the user to pick instead of guessing. Task handoff files live in the unified task repository (config tasksDir); read them for prior decisions before re-deriving context. Sedimentation only via task_handoff or /handoff; never rewrite task files by other means.',
   })
 
   // ---- Human commands ----
@@ -793,8 +892,8 @@ export async function apply(ctx, config) {
           return { kind: 'success', text: `已创建任务「${task.title}」（${task.id}），看板「计划中」。` }
         }
         if (sub === 'link') {
-          const task = findTask(arg)
-          if (task === undefined) return { kind: 'error', text: `没有匹配的任务：${arg}` }
+          const { task, error } = commandTask(arg)
+          if (error !== undefined) return { kind: 'error', text: error }
           await doLink(agent.id, task.id, 'manual')
           return { kind: 'success', text: `本会话已关联「${task.title}」，摘要已注入。` }
         }
@@ -809,20 +908,20 @@ export async function apply(ctx, config) {
         if (sub === 'status') {
           const [ref, status] = rest
           if (!STATUSES.includes(status)) return { kind: 'error', text: 'status 须为 planned|active|done' }
-          const task = findTask(ref)
-          if (task === undefined) return { kind: 'error', text: `没有匹配的任务：${ref}` }
+          const { task, error } = commandTask(ref)
+          if (error !== undefined) return { kind: 'error', text: error }
           await recordChange(task, status, 'manual')
           return { kind: 'success', text: `「${task.title}」→ ${status}` }
         }
         if (sub === 'archive') {
-          const task = findTask(arg)
-          if (task === undefined) return { kind: 'error', text: `没有匹配的任务：${arg}` }
+          const { task, error } = commandTask(arg)
+          if (error !== undefined) return { kind: 'error', text: error }
           await archive(task.id, undefined, [])
           return { kind: 'success', text: `已整理并归档「${task.title}」（复盘已写入任务文件；归档区可恢复）。` }
         }
         if (sub === 'restore') {
-          const task = findTask(arg)
-          if (task === undefined) return { kind: 'error', text: `没有匹配的任务：${arg}` }
+          const { task, error } = commandTask(arg)
+          if (error !== undefined) return { kind: 'error', text: error }
           await tasks.put(task.id, { ...task, archivedAt: null, updatedAt: now() })
           return { kind: 'success', text: `已恢复「${task.title}」到看板。` }
         }
@@ -871,4 +970,4 @@ export async function apply(ctx, config) {
 }
 
 /** Pure helpers exposed for the package regression test (test-task-board.mjs). */
-export const __test = { slugOf, zoneBody, setZone, initialFile, renderInjection, surfaceOf, AUTO_ZONES, HAND_ZONES }
+export const __test = { slugOf, zoneBody, setZone, initialFile, renderInjection, surfaceOf, matchScore, chooseMatch, AUTO_ZONES, HAND_ZONES }

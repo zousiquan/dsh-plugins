@@ -8,5 +8,5 @@
         idleSuggestMinutes: 30
         linkSuggest: once
         autoActiveTransition: auto
-        maxOutputTokens: 2048
+        maxOutputTokens: 4096
         timeoutMs: 60000

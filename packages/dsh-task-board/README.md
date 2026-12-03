@@ -13,7 +13,8 @@ Kanban task board for DeepSeek Harness: tasks as first-class work items, session
 - **代码仓库可选、可多绑、可编辑**：`repos` 数组；详情「代码仓库」面板增删；「基于任务新建会话」弹选择器（绑定仓库 / 默认工作区 / 自定义路径）；看板过滤匹配任一绑定。
 - **自动开工跳变**：首个关联会话发出第一条消息，任务自动 计划中→进行中（状态历史留痕，可手动改回）。
 - **整理并归档**：终版复盘（LLM 生成或手写）追加「复盘」区；遗留事项可一键派生后续任务；归档只改看板可见性，**不删除任何数据**，归档区可恢复。
-- **模型工具**：`task_create` / `task_link` / `task_set_status` / `task_list`。
+- **模型工具**：`task_create` / `task_link` / `task_set_status` / `task_list` / `task_handoff`。
+- **自然语言优先**：关联/挂到/沉淀/记进任务/完结/立任务 均可口语触发；标题模糊打分匹配（歧义返候选让用户确认），ID 仅兜底；命令侧保持原样。
 - **命令**：`/task new|link|unlink|list|status|archive|restore`、`/handoff [任务]`。
 
 ## 安装前提 / Prerequisites
@@ -34,7 +35,7 @@ Install via **Plugins → Add plugin** pointing at this directory, or the repo m
 | `linkSuggest` | `once` | `once` 每会话仅一次 / `off` 全关 / `new-session` 仅新建会话时 |
 | `autoActiveTransition` | `auto` | `auto` 首关联会话首条消息自动跳 / `manual` 纯手动 |
 | `llmProvider` / `llmModel` | `''` | 成对设置辅助调用路由 |
-| `maxOutputTokens` / `timeoutMs` | `2048` / `60000` | 辅助调用输出上限与超时 |
+| `maxOutputTokens` / `timeoutMs` | `4096` / `60000` | 辅助调用输出上限与超时（沉淀逐区调用，单区输出小） |
 
 ## 已知限制 / Known limitations (M1)
 

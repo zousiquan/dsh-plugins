@@ -1,6 +1,6 @@
 {
   "name": "dsh-task-board",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Kanban task board: tasks as first-class work items with planned/active/done states, optional session links, task-file handoff digests, session-from-task context injection, and organize-and-archive lifecycle.",
   "type": "module",
   "license": "MIT",
