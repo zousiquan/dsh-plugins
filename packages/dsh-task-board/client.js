@@ -60,6 +60,8 @@ window.__ModuleLoader__.load({
       pickCustom: '自定义路径（绝对）',
       remove: '移除',
       confirm: '确认',
+      unlink: '解除',
+      unnamed: '未命名会话',
       create: '创建',
       saving: '创建中…',
       archiving: '归档中…',
@@ -150,6 +152,8 @@ window.__ModuleLoader__.load({
       pickCustom: 'Custom path (absolute)',
       remove: 'Remove',
       confirm: 'Confirm',
+      unlink: 'Unlink',
+      unnamed: 'Untitled session',
       create: 'Create',
       saving: 'Creating…',
       archiving: 'Archiving…',
@@ -314,6 +318,8 @@ window.__ModuleLoader__.load({
 .tb-panelhead{padding:8px 12px;border-bottom:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-2);font-weight:650;font-size:12px;}
 .tb-row{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--dsw-alias-border-l1);font-size:12px;color:var(--dsw-alias-label-secondary);}
 .tb-row:last-child{border-bottom:none;}
+.tb-clickable{cursor:pointer;}
+.tb-clickable:hover{background:var(--dsw-alias-bg-overlay);}
 .tb-link{color:var(--dsw-alias-link);cursor:pointer;font-size:11.5px;background:none;border:none;padding:0;}
 .tb-kind{font-size:10px;border-radius:4px;padding:0 6px;background:color-mix(in srgb, var(--dsw-alias-link) 10%, var(--dsw-alias-bg-layer-2));border:1px solid color-mix(in srgb, var(--dsw-alias-link) 25%, var(--dsw-alias-border-l1));color:var(--dsw-alias-link);}
 .tb-cards{display:flex;flex-direction:column;gap:8px;padding:8px 0;max-width:var(--dsh-composer-card-max-width, 960px);margin:0 auto;width:100%;}
@@ -591,6 +597,12 @@ window.__ModuleLoader__.load({
         catch (e) { setErr(e.message); }
         setBusy(false);
       }, []);
+      const unlinkSession = useCallback(async sessionId => {
+        setBusy(true); setErr('');
+        try { await post('unlink', { sessionId }); await refresh(); }
+        catch (e) { setErr(e.message); }
+        setBusy(false);
+      }, []);
 
       const changeStatus = useCallback(async (task, status) => {
         setErr('');
@@ -690,12 +702,16 @@ window.__ModuleLoader__.load({
                 h('div', { className: 'tb-panelhead' }, `${t('detailSessions')} · ${sessionCount(state, detailTask.id)}`),
                 state.links.filter(l => l.taskId === detailTask.id).map(l => {
                   const tag = tagOf(state, l.sessionId);
-                  return h('div', { className: 'tb-row', key: l.sessionId },
+                  return h('div', {
+                    className: 'tb-row tb-clickable', key: l.sessionId, role: 'button', tabIndex: 0, title: l.sessionId,
+                    onClick: () => ctx.uiWorkspace.openSession(l.sessionId),
+                    onKeyDown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ctx.uiWorkspace.openSession(l.sessionId); } },
+                  },
                     tag ? h('span', { className: 'tb-kind' }, t(KIND_KEY[tag.kind])) : null,
-                    h('span', { style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, l.title || l.sessionId.slice(0, 8)),
+                    h('span', { style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, l.title || t('unnamed')),
                     h('span', { className: 'tb-spacer' }),
-                    h('button', { className: 'tb-link', disabled: busy, onClick: () => void sediment(l.sessionId) }, t('sediment')),
-                    h('button', { className: 'tb-link', onClick: () => ctx.uiWorkspace.openSession(l.sessionId) }, t('open')));
+                    h('button', { className: 'tb-link', disabled: busy, onClick: e => { e.stopPropagation(); void sediment(l.sessionId); } }, t('sediment')),
+                    h('button', { className: 'tb-link', disabled: busy, onClick: e => { e.stopPropagation(); void unlinkSession(l.sessionId); } }, t('unlink')));
                 }),
                 sessionCount(state, detailTask.id) === 0 ? h('div', { className: 'tb-row' }, t('noSessions')) : null),
               h('div', { className: 'tb-panel' },
