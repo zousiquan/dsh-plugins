@@ -37,6 +37,7 @@ import { z as zod } from 'zod'
 export const inject = [
   'tools', 'storageDomain', 'sessions', 'sessionProjections', 'connection',
   'agents', 'llm', 'commands', 'systemPrompt', 'workingDirectory', 'sessionTitle',
+  'workspaceRegistry',
 ]
 
 /** User-tunable row config (schemastery). */
@@ -434,8 +435,10 @@ export async function apply(ctx, config) {
       const system = [
         `You rewrite only the 「${name}」 zone of a Chinese task handoff markdown file.`,
         'Return ONLY the zone body (markdown bullet lines), no header, no other zones, no preamble.',
-        'Keep still-true earlier entries; merge new facts from the transcript; every new decision or pitfall line ends with an anchor like （锚：sess-<session id> / event-<seq>） built from the [role e<seq>] markers.',
-        'Be concise (at most 8 bullets). Write in Chinese. Do not invent facts absent from the transcript.',
+        'At most 4 bullets; each bullet ONE line, under 60 Chinese characters; merge duplicate or superseded entries into one.',
+        'No process narration ("正在修/待验证/实弹通过" etc.); for 当前状态 give a single summary line of where things stand.',
+        'Keep still-true earlier entries; every new decision or pitfall line ends with a compact anchor （锚：e<seq>） from the [role e<seq>] markers.',
+        'Write in Chinese. Do not invent facts absent from the transcript.',
       ].join('\n')
       const input = `该区当前内容：\n${zoneBody(before, name) || '(空)'}\n\n任务文件全文参考：\n${before}\n\n会话 transcript（sess-${sessionId}）：\n${transcript}`
       const body = (await llmText(system, input, sessionId, signal)).trim()
@@ -701,23 +704,16 @@ export async function apply(ctx, config) {
     return ok({ sessionId: b.sessionId })
   })
 
-  route('/api/task-board/session/create', ['POST'], async request => {
+  // Register a code repo as a DSH Workspace so GUI-created sessions belong to it
+  // (catalog/open flow). Session creation itself happens client-side via
+  // uiWorkspace.startSession; host-side agents.create bypassed the catalog and
+  // collided with the working-directory notice in the agent inbox.
+  route('/api/task-board/workspace-create', ['POST'], async request => {
     const b = await bodyOf(request)
-    const task = taskOf(b.taskId)
-    if (task === undefined || task.draft) return fail(`unknown task: ${b.taskId}`, 404)
-    const handle = await ctx.agents.create({})
-    try {
-      const chosen = typeof b.repo === 'string' && b.repo.trim() !== '' ? b.repo.trim() : null
-      if (chosen !== null) {
-        if (!existsSync(chosen)) throw new Error(`repo directory does not exist: ${chosen}`)
-        await ctx.workingDirectory.set(handle.agent, chosen, request.signal)
-      }
-      await doLink(handle.agent.id, task.id, 'from-task')
-    } catch (error) {
-      await handle.dispose().catch(() => undefined)
-      throw error
-    }
-    return ok({ sessionId: handle.agent.id, taskId: task.id })
+    const repo = typeof b.repo === 'string' ? b.repo.trim() : ''
+    if (repo === '' || !existsSync(repo)) return fail(`repo directory does not exist: ${repo}`)
+    const record = await ctx.workspaceRegistry.create(repo, repo.split('/').pop() || repo)
+    return ok({ workspaceId: record.id ?? record })
   })
 
   // ---- Model tools ----
@@ -820,7 +816,7 @@ export async function apply(ctx, config) {
           added: { type: 'integer' }, removed: { type: 'integer' },
         },
       },
-      render: (_a, v) => [{ type: 'text', text: `已沉淀到「${v.title}」：+${v.added} −${v.removed} 行（自动区）。文件 ${v.path}，请 git diff 审查后自行提交。` }],
+      render: (_a, v) => [{ type: 'text', text: `已沉淀到「${v.title}」：+${v.added} −${v.removed} 行（自动区）。文件 ${v.path}，请审查后自行提交（tasksDir 为 git 仓库时可用 git diff）。` }],
     },
     async execute(args, exec) {
       return handoff(exec.agent.id, args.task, exec.signal)
@@ -939,7 +935,7 @@ export async function apply(ctx, config) {
     handler: async ({ agent, rawInput, signal }) => {
       try {
         const result = await handoff(agent.id, rawInput.trim(), signal)
-        return { kind: 'success', text: `已沉淀到「${result.title}」：+${result.added} −${result.removed} 行（自动区）。文件已写入 ${result.path}，请用 git diff 审查后自行提交。` }
+        return { kind: 'success', text: `已沉淀到「${result.title}」：+${result.added} −${result.removed} 行（自动区）。文件已写入 ${result.path}，请审查后自行提交（tasksDir 为 git 仓库时可用 git diff）。` }
       } catch (error) {
         return { kind: 'error', text: error instanceof Error ? error.message : String(error) }
       }

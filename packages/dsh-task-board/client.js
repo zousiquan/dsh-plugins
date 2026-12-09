@@ -59,6 +59,7 @@ window.__ModuleLoader__.load({
       pickDefault: '默认工作区',
       pickCustom: '自定义路径（绝对）',
       remove: '移除',
+      confirm: '确认',
       create: '创建',
       saving: '创建中…',
       archiving: '归档中…',
@@ -148,6 +149,7 @@ window.__ModuleLoader__.load({
       pickDefault: 'Default workspace',
       pickCustom: 'Custom path (absolute)',
       remove: 'Remove',
+      confirm: 'Confirm',
       create: 'Create',
       saving: 'Creating…',
       archiving: 'Archiving…',
@@ -328,28 +330,48 @@ window.__ModuleLoader__.load({
 .tb-card-note .tb-btn{height:26px;padding:0 11px;font-size:11.5px;border-radius:7px;}
 .tb-card-note .tb-cardrow{margin-top:3px;}
 .tb-chip{display:inline-flex;align-items:center;gap:6px;font-size:11px;color:var(--dsw-alias-link);}
+.tb-zone-block{border-top:1px solid var(--dsw-alias-border-l1);margin-top:8px;padding-top:6px;}
+.tb-zone-head{display:flex;align-items:center;gap:7px;width:100%;background:none;border:none;padding:4px 0;cursor:pointer;color:var(--dsw-alias-label-primary);font-size:12.5px;font-weight:600;text-align:left;font-family:inherit;}
+.tb-caret{color:var(--dsw-alias-link);width:10px;flex:none;}
+.tb-zone-rows{padding:2px 0 6px 17px;display:flex;flex-direction:column;gap:4px;}
+.tb-zone-row{font-size:12px;color:var(--dsw-alias-label-secondary);line-height:1.6;}
 `;
+
+    function Zone({ zone, t }) {
+      const [open, setOpen] = useState(false);
+      return h('div', { className: 'tb-zone-block' },
+        h('button', { className: 'tb-zone-head', onClick: () => setOpen(!open), 'aria-expanded': open },
+          h('span', { className: 'tb-caret' }, open ? '▾' : '▸'),
+          h('span', null, zone.name),
+          zone.marked ? h('span', { className: 'tb-zone' }, zone.auto ? t('autoZone') : t('handZone')) : null,
+          h('span', { className: 'tb-count' }, zone.rows.length)),
+        open ? h('div', { className: 'tb-zone-rows' },
+          zone.rows.length === 0 ? h('div', { className: 'tb-zone-row' }, '—')
+            : zone.rows.map((r, i) => h('div', { key: i, className: 'tb-zone-row' }, r))) : null);
+    }
 
     function ZoneDoc({ content, t }) {
       const lines = (content ?? '').split('\n');
-      const out = [];
+      const zones = [];
+      const head = [];
+      let cur = null;
       let inFront = false;
       lines.forEach((line, i) => {
         if (i === 0 && line === '---') { inFront = true; return; }
         if (inFront) { if (line === '---') inFront = false; return; }
         const m = /^## (.+?)\s*(<!--\s*(自动区|手写区)\s*-->)?\s*$/.exec(line);
-        if (m) {
-          const auto = m[3] === '自动区';
-          out.push(h('h3', { key: i }, m[1], m[3] ? h('span', { className: 'tb-zone' }, auto ? t('autoZone') : t('handZone')) : null));
-        } else if (line.trim() !== '') {
-          let text = line;
-          if (/^- \[ \]/.test(text)) text = '☐' + text.slice(5);
-          else if (/^- \[x\]/i.test(text)) text = '☑' + text.slice(5);
-          else if (/^- /.test(text)) text = '•' + text.slice(1);
-          out.push(h('div', { key: i }, text));
-        }
+        if (m) { cur = { name: m[1], auto: m[3] === '自动区', marked: Boolean(m[3]), rows: [] }; zones.push(cur); return; }
+        if (line.trim() === '') return;
+        if (cur === null) { head.push(line); return; }
+        let text = line;
+        if (/^- \[ \]/.test(text)) text = '☐' + text.slice(5);
+        else if (/^- \[x\]/i.test(text)) text = '☑' + text.slice(5);
+        else if (/^- /.test(text)) text = '•' + text.slice(1);
+        cur.rows.push(text);
       });
-      return h('div', { className: 'tb-docbody' }, out);
+      return h('div', { className: 'tb-docbody' },
+        head.map((l, i) => h('div', { key: `h${i}` }, l)),
+        zones.map(z => h(Zone, { key: z.name, zone: z, t })));
     }
 
     function CreateDialog({ t, repos, onClose, onDone }) {
@@ -434,7 +456,9 @@ window.__ModuleLoader__.load({
         ? t('updated', { t: shortTime(task.lastHandoffAt) })
         : t('created', { t: shortTime(task.createdAt) });
       return h('div', {
-        className: 'tb-card', draggable: true,
+        className: 'tb-card', draggable: true, role: 'button', tabIndex: 0,
+        onClick: () => onOpen(task),
+        onKeyDown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(task); } },
         onDragStart: e => { e.dataTransfer.setData('text/plain', task.id); e.dataTransfer.effectAllowed = 'move'; },
       },
         h('div', { className: 'tb-cardtitle' }, task.title),
@@ -443,17 +467,17 @@ window.__ModuleLoader__.load({
             : `${task.repos[0].split('/').pop()}${task.repos.length > 1 ? ` +${task.repos.length - 1}` : ''}`),
         h('div', { className: 'tb-meta' }, `${n === 0 ? t('noSessions') : t('sessions', { n })} · ${task.archivedAt ? t('archivedAt', { t: shortTime(task.archivedAt) }) : stamp}`),
         h('div', { className: 'tb-cardrow' },
-          !task.archivedAt ? h('button', { className: 'tb-btn tb-primary tb-small', disabled: busy, onClick: () => onNewSession(task) }, t('newSession')) : null,
-          h('button', { className: 'tb-btn tb-small', onClick: () => onOpen(task) }, t('detail')),
+          !task.archivedAt ? h('button', { className: 'tb-btn tb-primary tb-small', disabled: busy, onClick: e => { e.stopPropagation(); onNewSession(task); } }, t('newSession')) : null,
           h('span', { className: 'tb-spacer' }),
           task.archivedAt
-            ? h('button', { className: 'tb-btn tb-small', onClick: () => onStatus(task, null) }, t('restore'))
+            ? h('button', { className: 'tb-btn tb-small', onClick: e => { e.stopPropagation(); onStatus(task, null); } }, t('restore'))
             : task.status === 'done'
-              ? h('button', { className: 'tb-btn tb-small', onClick: () => onOrganize(task) }, t('organize'))
+              ? h('button', { className: 'tb-btn tb-small', onClick: e => { e.stopPropagation(); onOrganize(task); } }, t('organize'))
               : h('select', {
                   className: 'tb-input', style: { width: 'auto', padding: '2px 6px', fontSize: 11 },
                   value: task.status, 'aria-label': t('statusLabel'),
-                  onChange: e => onStatus(task, e.target.value),
+                  onClick: e => e.stopPropagation(),
+                  onChange: e => { e.stopPropagation(); onStatus(task, e.target.value); },
                 },
                   h('option', { value: 'planned' }, t('colPlanned')),
                   h('option', { value: 'active' }, t('colActive')),
@@ -519,13 +543,44 @@ window.__ModuleLoader__.load({
       }, [loadFile]);
 
       const newSession = useCallback(task => setDialog({ kind: 'pick', task }), []);
+      const currentSessionId = () => {
+        const rows = Object.values(ctx.sessions.list.getSnapshot().byId ?? {});
+        const row = rows.find(r => (r.retainedBy?.mainView ?? 0) > 0);
+        return row?.sessionId ?? row?.id;
+      };
+      const waitFor = async (fn, ms) => {
+        const t0 = Date.now();
+        for (;;) {
+          const v = fn();
+          if (v !== undefined && v !== false) return v;
+          if (Date.now() - t0 > ms) return undefined;
+          await new Promise(r => setTimeout(r, 120));
+        }
+      };
       const createSession = useCallback(async (task, repo) => {
         setBusy(true); setErr('');
         try {
-          const v = await post('session/create', { taskId: task.id, repo: repo ?? undefined });
+          const before = currentSessionId();
+          let workspaceId;
+          if (repo) {
+            const hit = (ctx.workspaces.list.getSnapshot().items ?? []).find(w => w.path === repo);
+            workspaceId = hit?.workspaceId;
+            if (workspaceId === undefined) {
+              const created = await post('workspace-create', { repo });
+              workspaceId = created.workspaceId;
+              await waitFor(() => (ctx.workspaces.list.getSnapshot().items ?? []).some(w => w.workspaceId === workspaceId), 3000);
+            }
+          }
+          // GUI-path creation: session belongs to a workspace, opens normally.
+          ctx.uiWorkspace.startSession(workspaceId);
+          const sid = await waitFor(() => {
+            const id = currentSessionId();
+            return id !== undefined && id !== before ? id : undefined;
+          }, 5000);
+          if (sid === undefined) throw new Error('新会话未出现；请手动打开后用 /task link 关联');
+          await post('link', { sessionId: sid, taskId: task.id, origin: 'from-task' });
           await refresh();
           setDialog(null);
-          ctx.uiWorkspace.openSession(v.sessionId);
         } catch (e) { setErr(e.message); }
         setBusy(false);
       }, [ctx]);
@@ -758,7 +813,7 @@ window.__ModuleLoader__.load({
     let t0 = key => key;
 
     return {
-      inject: ['slots', 'locale', 'uiWorkspace'],
+      inject: ['slots', 'locale', 'uiWorkspace', 'workspaces', 'sessions'],
       apply(ctx) {
         ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'task-board: dictionaries');
         const t = ctx.locale.bind(NS);
