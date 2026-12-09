@@ -1,6 +1,9 @@
 {
   "format": 1,
-  "title": { "en": "zousiquan's DSH plugins", "zh": "zousiquan 的 DSH 插件" },
+  "title": {
+    "en": "zousiquan's DSH plugins",
+    "zh": "zousiquan 的 DSH 插件"
+  },
   "description": {
     "en": "DeepSeek Harness plugins by zousiquan, published from the dsh-plugins monorepo.",
     "zh": "zousiquan 的 DeepSeek Harness 插件，源自 dsh-plugins  monorepo。"
@@ -8,7 +11,10 @@
   "plugins": [
     {
       "name": "dsh-ocr-translate",
-      "title": { "en": "OCR translate", "zh": "OCR 翻译" },
+      "title": {
+        "en": "OCR translate",
+        "zh": "OCR 翻译"
+      },
       "description": {
         "en": "Left-sidebar panel that extracts text from images with local Tesseract OCR (Chinese + English) and translates it via the built-in translator (anonymous Bing, no API key). Requires a local Tesseract binary with chi_sim language data; see the README for setup.",
         "zh": "左侧栏面板：用本地 Tesseract OCR 提取图片文字（中文+英文），并通过内置 translator（Bing 匿名端点，无需密钥）翻译。需本机安装 Tesseract 及 chi_sim 语言数据，安装方法见 README。"
@@ -16,7 +22,10 @@
       "icon": "icons/dsh-ocr-translate.svg",
       "author": "zousiquan",
       "homepage": "https://github.com/zousiquan/dsh-plugins/tree/main/packages/dsh-ocr-translate#readme",
-      "repository": { "url": "https://github.com/zousiquan/dsh-plugins", "directory": "packages/dsh-ocr-translate" },
+      "repository": {
+        "url": "https://github.com/zousiquan/dsh-plugins",
+        "directory": "packages/dsh-ocr-translate"
+      },
       "versions": [
         {
           "version": "1.0.0",
@@ -27,13 +36,18 @@
             "commit": "32135da2b26f15b5b8b84c3de13f88d1b52da6c6",
             "path": "packages/dsh-ocr-translate"
           },
-          "engines": { "dsh": ">=0.2.2-rc.5" }
+          "engines": {
+            "dsh": ">=0.2.2-rc.5"
+          }
         }
       ]
     },
     {
       "name": "dsh-personal-memory",
-      "title": { "en": "Personal memory", "zh": "个人记忆" },
+      "title": {
+        "en": "Personal memory",
+        "zh": "个人记忆"
+      },
       "description": {
         "en": "Durable personal memory for the agent: saves preferences and facts you ask it to remember, searches and forgets them on request, and automatically recalls recent memories at the start of each new session (bounded and configurable). Requires DSH >=0.2.2-rc.5 with the default storage plugins. Substring search only; no semantic retrieval, auto-capture, or management UI in this version.",
         "zh": "让智能体拥有持久的个人记忆：记住你要求保存的偏好与事实，随时搜索、按请求遗忘，并在每个新会话开始时自动召回近期记忆（有界、可配置）。需 DSH >=0.2.2-rc.5 及默认存储插件。本版本仅支持子串搜索，无语义检索、自动捕获或管理界面。"
@@ -41,7 +55,10 @@
       "icon": "icons/dsh-personal-memory.svg",
       "author": "zousiquan",
       "homepage": "https://github.com/zousiquan/dsh-plugins/tree/main/packages/dsh-personal-memory#readme",
-      "repository": { "url": "https://github.com/zousiquan/dsh-plugins", "directory": "packages/dsh-personal-memory" },
+      "repository": {
+        "url": "https://github.com/zousiquan/dsh-plugins",
+        "directory": "packages/dsh-personal-memory"
+      },
       "versions": [
         {
           "version": "1.0.0",
@@ -52,13 +69,18 @@
             "commit": "9082ea42e503ea3b5381622c244f7a1a8bc2249c",
             "path": "packages/dsh-personal-memory"
           },
-          "engines": { "dsh": ">=0.2.2-rc.5" }
+          "engines": {
+            "dsh": ">=0.2.2-rc.5"
+          }
         }
       ]
     },
     {
       "name": "dsh-task-board",
-      "title": { "en": "Task board", "zh": "任务看板" },
+      "title": {
+        "en": "Task board",
+        "zh": "任务看板"
+      },
       "description": {
         "en": "Kanban task board: planned/active/done columns with drag, optional session links, handoff digests in a unified task repository (default ~/.dsh/task-board) injected into new sessions, optional editable multi code-repo bindings with a working-directory picker, /handoff sedimentation of auto zones with anchors, and organize-and-archive with final retrospective and follow-up tasks. Requires DSH >=0.2.2-rc.5 web profile; auxiliary LLM calls reuse the session route or configured llmProvider/llmModel.",
         "zh": "看板式任务管理：计划中/进行中/已完结三列可拖拽；会话可选关联；统一任务仓库（默认 ~/.dsh/task-board）沉淀交接摘要并注入基于任务新建的会话；代码仓库可选、可多绑、可编辑，新建会话弹工作目录选择器；/handoff 只沉淀自动区并带锚点；完结后整理归档（终版复盘+遗留派生任务，归档不删除）。需 DSH >=0.2.2-rc.5 web profile；辅助 LLM 调用复用会话路由或配置 llmProvider/llmModel。"
@@ -66,7 +88,10 @@
       "icon": "icons/dsh-task-board.svg",
       "author": "zousiquan",
       "homepage": "https://github.com/zousiquan/dsh-plugins/tree/main/packages/dsh-task-board#readme",
-      "repository": { "url": "https://github.com/zousiquan/dsh-plugins", "directory": "packages/dsh-task-board" },
+      "repository": {
+        "url": "https://github.com/zousiquan/dsh-plugins",
+        "directory": "packages/dsh-task-board"
+      },
       "versions": [
         {
           "version": "1.0.0",
@@ -77,7 +102,9 @@
             "commit": "2459daf0164d42282a9db2e0f6b0ccad6ee28329",
             "path": "packages/dsh-task-board"
           },
-          "engines": { "dsh": ">=0.2.2-rc.5" }
+          "engines": {
+            "dsh": ">=0.2.2-rc.5"
+          }
         },
         {
           "version": "1.0.1",
@@ -88,7 +115,9 @@
             "commit": "406f7a3a0388d0c71a8305bd78ce42819be1bcc0",
             "path": "packages/dsh-task-board"
           },
-          "engines": { "dsh": ">=0.2.2-rc.5" }
+          "engines": {
+            "dsh": ">=0.2.2-rc.5"
+          }
         },
         {
           "version": "1.1.0",
@@ -99,7 +128,9 @@
             "commit": "edbe2fb4d300a3552ff24d0943ab5c061fff3df7",
             "path": "packages/dsh-task-board"
           },
-          "engines": { "dsh": ">=0.2.2-rc.5" }
+          "engines": {
+            "dsh": ">=0.2.2-rc.5"
+          }
         },
         {
           "version": "1.1.1",
@@ -110,7 +141,22 @@
             "commit": "9db4b7ee2aefceee43dabf5419b963db8a4c4396",
             "path": "packages/dsh-task-board"
           },
-          "engines": { "dsh": ">=0.2.2-rc.5" }
+          "engines": {
+            "dsh": ">=0.2.2-rc.5"
+          }
+        },
+        {
+          "version": "1.1.2",
+          "publishTimestamp": 1796805506,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/zousiquan/dsh-plugins.git",
+            "commit": "ad7ab901ae4547d3f0c64f0afdf9f9e772a53780",
+            "path": "packages/dsh-task-board"
+          },
+          "engines": {
+            "dsh": ">=0.2.2-rc.5"
+          }
         }
       ]
     }
